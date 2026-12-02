@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Maya AI</string>
+    <string name="accessibility_service_description">Maya AI uses Accessibility only with your explicit approval to read visible screen text, navigate supported screens, and execute user-approved taps or scrolls. An Emergency STOP button is always available to halt automation immediately.</string>
+    <string name="accessibility_service_label">Maya AI Assistant Control</string>
+    <string name="voice_service_channel_name">Maya Voice Monitor</string>
+    <string name="vision_service_channel_name">Maya Screen Vision</string>
+    <string name="reminder_channel_name">Maya Tasks &amp; Reminders</string>
+</resources>

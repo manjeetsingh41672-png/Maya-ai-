@@ -1,0 +1,6 @@
+{
+  "name": "Maya AI",
+  "description": "Futuristic Hindi, Hinglish, and English voice and chat assistant with Gemini AI, local Room memory, tasks, screen vision, and permission-based Android automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
