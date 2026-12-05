@@ -568,3 +568,9 @@ fun MayaScreenHeader(
         )
     }
 }
+
+@Composable
+fun painterResourceSafe(id: Int): androidx.compose.ui.graphics.painter.Painter {
+    return androidx.compose.ui.res.painterResource(id = id)
+}
+

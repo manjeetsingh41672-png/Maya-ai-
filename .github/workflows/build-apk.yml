@@ -1,0 +1,116 @@
+name: Build Maya AI Debug APK & Publish Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-index: ubuntu-latest
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      - name: Verify Java Environment
+        run: |
+          echo "=== JAVA ENVIRONMENT VERIFICATION ==="
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          JAVA_VERSION=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}')
+          echo "Detected Java Version String: $JAVA_VERSION"
+          JAVA_MAJOR=$(echo "$JAVA_VERSION" | awk -F'.' '{print $1}')
+          if [ "$JAVA_MAJOR" = "1" ]; then
+            JAVA_MAJOR=$(echo "$JAVA_VERSION" | awk -F'.' '{print $2}')
+          fi
+          echo "Detected Java Major Version: $JAVA_MAJOR"
+          if [ "$JAVA_MAJOR" -lt 17 ]; then
+            echo "Error: Java 17 or higher is required, but found Java $JAVA_MAJOR."
+            exit 1
+          fi
+          echo "Java verification passed successfully."
+
+      - name: Grant Execute Permission for Gradle Wrapper
+        run: chmod +x gradlew
+
+      - name: Assemble Debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Validate Debug APK Output
+        id: validate_apk
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          echo "Checking APK path: $APK_PATH"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "Error: Debug APK not found at $APK_PATH"
+            exit 1
+          fi
+          
+          FILE_SIZE=$(stat -c%s "$APK_PATH")
+          echo "APK File Size: $FILE_SIZE bytes"
+          if [ "$FILE_SIZE" -le 1024 ]; then
+            echo "Error: APK file is empty or too small ($FILE_SIZE bytes)."
+            exit 1
+          fi
+          
+          EXTENSION="${APK_PATH##*.}"
+          if [ "$EXTENSION" != "apk" ]; then
+            echo "Error: File extension is not .apk ($EXTENSION)"
+            exit 1
+          }
+          
+          echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
+          echo "APK validation successful: $APK_PATH ($FILE_SIZE bytes)"
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: maya-ai-debug-apk
+          path: ${{ steps.validate_apk.outputs.apk_path }}
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG_NAME="maya-ai-debug-build-${{ github.run_number }}-${{ github.run_attempt }}"
+          RELEASE_TITLE="MAYA AI Debug APK Build #${{ github.run_number }}"
+          APK_PATH="${{ steps.validate_apk.outputs.apk_path }}"
+          
+          echo "Creating GitHub Release: $TAG_NAME"
+          
+          cat << 'EOF' > release_notes.md
+          ### MAYA AI Debug APK Build Details
+          - **Workflow Run Number:** ${{ github.run_number }}
+          - **Workflow Run Attempt:** ${{ github.run_attempt }}
+          - **Source Commit SHA:** ${{ github.sha }}
+          - **Build Target:** `:app:assembleDebug`
+          
+          ---
+          > ⚠️ **Important Testing Notice:**
+          > - This is an automatic **Debug Build** signed with the development debug keystore.
+          > - **Testing Only:** Not intended as a Play Store production release.
+          EOF
+
+          gh release create "$TAG_NAME" \
+            "$APK_PATH" \
+            --title "$RELEASE_TITLE" \
+            --notes-file release_notes.md \
+            --latest
+            
+          echo "GitHub Release published successfully."
